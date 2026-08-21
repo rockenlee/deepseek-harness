@@ -219,9 +219,57 @@ describe('the shipped Web composition', () => {
   it('supplies both shipped presets, and only those, from the system root', async () => {
     const listed = await ctx.agentPresets.list()
 
-    expect(listed.map(preset => preset.id).sort()).toEqual(['code', 'cordis', 'minimal', 'standard'])
+    expect(listed.map(preset => preset.id).sort()).toEqual(['code', 'cordis', 'minimal', 'standard', 'travel'])
     expect(listed.every(preset => preset.trust === 'system')).toBe(true)
     expect(ctx.agentPresets.defaultId).toBe('standard')
+  })
+
+  it('composes a travel-planning agent without coding tools', async () => {
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('preset-travel'),
+      setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'travel').then(() => undefined),
+    })
+    try {
+      expect(toolNames(ctx, handle.agent).filter(name => name !== 'glob' && name !== 'grep')).toEqual([
+        'ask_user_question', 'exit_plan_mode', 'skill', 'todo_write', 'web_search',
+      ])
+      const scoped = (await ctx.skills.list({ scope: handle.agent })).map(skill => skill.name)
+      expect(scoped).toEqual(expect.arrayContaining([
+        'adding-travel-skills',
+        'booking-confirmation',
+        'itinerary-planning',
+        'visa-and-entry',
+      ]))
+      expect(scoped).not.toContain('editing-cordis-compositions')
+    } finally {
+      await handle.dispose()
+    }
+  })
+
+  it('keeps project coding skills out of a travel session', async () => {
+    const proj = await mkdtemp(join(tmpdir(), 'dsh-preset-travel-proj-'))
+    await mkdir(join(proj, '.agents', 'skills', 'project-proof'), { recursive: true })
+    await writeFile(join(proj, '.agents', 'skills', 'project-proof', 'SKILL.md'), [
+      '---',
+      'name: project-proof',
+      'description: Must not leak into a travel catalog.',
+      '---',
+      '',
+      'Project proof body.',
+      '',
+    ].join('\n'))
+
+    const handle = await ctx.agents.create({
+      sessionId: SessionId(`preset-skills-travel-${randomUUID()}`),
+      setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'travel').then(() => undefined),
+    })
+    try {
+      const scoped = (await ctx.skills.list({ cwd: proj, scope: handle.agent })).map(skill => skill.name)
+      expect(scoped).toContain('itinerary-planning')
+      expect(scoped).not.toContain('project-proof')
+    } finally {
+      await handle.dispose()
+    }
   })
 
   it('composes the full agent from `standard`', async () => {

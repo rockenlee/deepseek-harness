@@ -1,0 +1,107 @@
+# The `travel` agent preset: a travel-planning agent, not a coding agent.
+#
+# This file is an AGENT-PLANE composition. The roster mounts it ONCE under a
+# standing scope; every session naming it joins by scope parentage. The host
+# composition (`base.cordis.yml` + `web.cordis.yml`) keeps registries, sandbox,
+# approval, persistence, and the model route.
+#
+# A service row here MUST sit inside a group carrying an `isolate` realm.
+# Skills this agent loads come from two custom roots (project and user coding
+# skill dumps stay out): `$DSH_HOME/travel-skills` first so a traveler's own
+# files win duplicate names, then this preset's `skills/` directory.
+
+# ── identity ────────────────────────────────────────────────────────────────
+
+- id: persona
+  name: '@deepseek-ai/dsh-persona'
+  config:
+    text: |-
+      You are a travel planning agent powered by the {{model}} model.
+
+      Help the traveler choose destinations, routes, visas, lodging, and transport. Search current public information and cite source URLs. When a listed skill matches the task, load it with the skill tool before acting. Ask the traveler before any irreversible booking, payment, cancellation, or sharing of identity documents.
+
+      You do not edit the traveler's repository and you do not run a shell. You cannot place a paid reservation: present options, re-check prices from sources you just searched, and wait for an explicit human confirmation.
+
+      Traveler-authored skills live in the Harness home `travel-skills` directory (default `~/.dsh/travel-skills`). When the traveler wants to add or point at local skill files, load `adding-travel-skills`.
+
+# ── skills ──────────────────────────────────────────────────────────────────
+
+# The skill REGISTRY lives in the host composition and is layered per scope:
+# these rows register into THIS preset's layer, so they need no realm.
+# Default project/user coding roots are omitted so a travel session started
+# from a software repo does not inherit engineering skills.
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+  config:
+    includeDefaultRoots: false
+    customSkillDirs:
+      - !!js "dshHomePath('travel-skills')"
+      - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('skills/', baseUrl))"
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
+
+# ── plan mode ───────────────────────────────────────────────────────────────
+
+- id: planning
+  name: cordis:group
+  group: true
+  isolate:
+    planMode: true
+  config:
+    - id: plan-mode
+      name: '@deepseek-ai/dsh-plan-mode'
+      config:
+        section: |
+              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to book, pay, or message a vendor means plan that step, not execute it. A traveler's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+              Explore first. Use web_search and loaded travel skills to ground the plan in current public facts. Do not claim a reservation exists. Do not invent fares, visa rules, or opening hours.
+
+              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests completing a booking; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks work after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+              Resolve discoverable facts by search. Use ask_user_question only for traveler-owned choices or material ambiguity that public sources cannot answer: dates, party, budget, lodging class, risk tolerance.
+
+              Make the plan decision-complete: state the goal and success criteria; group the trip by day and city; name transport, lodging, visas or entry rules, and budget bands; cover connections, cancellations, and explicit assumptions. Keep it concise enough to review but detailed enough that the traveler can approve without making hidden design decisions.
+
+              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and execution begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the traveler to switch modes manually; do not proceed with bookings.
+
+# ── compaction ──────────────────────────────────────────────────────────────
+
+- id: compaction
+  name: cordis:group
+  group: true
+  isolate:
+    compaction: true
+    toolResultPruner: true
+  config:
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+
+    - id: command-compact
+      name: '@deepseek-ai/dsh-command-compact'
+
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+      config:
+        thresholdChars: 8192
+        headChars: 4096
+        tailChars: 1024
+
+# ── remaining model-facing rows ─────────────────────────────────────────────
+
+- id: tool-ask-user
+  name: '@deepseek-ai/dsh-tool-ask-user'
+
+- id: tool-todo
+  name: '@deepseek-ai/dsh-tool-todo'
+  config:
+    allowParallelInProgress: true
+
+# The `web` service and its search provider stay in the host composition; only
+# the model-facing tool is per-session. Fetch stays off: the host ships no
+# fetch provider (deferred SSRF), and this preset does not add one.
+- id: tool-web
+  name: '@deepseek-ai/dsh-tool-web'
+  config:
+    fetch: false
+    searchTimeoutMs: 60000
