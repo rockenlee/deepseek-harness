@@ -61,6 +61,16 @@
       - 'button "复制: 创造模式"':
         - img
         - text: 复制
+    - listitem:
+      - 'button "设为默认: 旅行模式"':
+        - text: 旅行模式 内置 旅行规划 Agent：网页检索、旅行 Skills、向旅客确认，不编辑仓库、不运行 Shell、不下单。
+        - code: travel
+      - 'button "查看: 旅行模式"':
+        - img
+        - text: 查看
+      - 'button "复制: 旅行模式"':
+        - img
+        - text: 复制
   - heading "自定义" [level=3]
   - list:
     - listitem:

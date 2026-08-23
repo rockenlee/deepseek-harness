@@ -1,0 +1,3 @@
+name: 旅行模式
+description: 旅行规划 Agent：网页检索、旅行 Skills、向旅客确认，不编辑仓库、不运行 Shell、不下单。
+order: 5

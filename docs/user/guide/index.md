@@ -14,6 +14,12 @@ The [model configuration guide](./providers.md) covers other providers and custo
 
 Click **Choose workspace**, add the project directory where you started `dsh`, and select it. The session composer remains unavailable until a workspace is selected.
 
+## Choose an agent preset
+
+The chip beside the workspace picker selects the agent composition for the session you are about to start. **Travel mode** plans trips with web search and travel skills; it does not edit files, run a shell, or place a paid booking.
+
+Drop your own travel skill bundles into `$DSH_HOME/travel-skills` (default `~/.dsh/travel-skills`), or symlink that directory to a skill tree you already keep. Each skill is one level deep: `<name>/SKILL.md` or `<name>.md`. A missing directory is empty, not an error, and the catalog updates on the next step.
+
 ## Run a task
 
 Start a session and send:
